@@ -570,8 +570,7 @@ fn dstorage_workers_for(ram_gib: Option<u64>, parallelism: usize) -> usize {
 
 // On smaller CPUs a burst of ordinary reads can occupy every logical
 // processor alongside title recording and list translation. Leave dedicated E-core
-// placement and explicit worker overrides alone. Two workers on a 6C/12T
-// host kept the camera transition smooth even on the initial cache miss.
+// placement and explicit worker overrides alone.
 fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
     if ecores >= 4 {
         base.min(ecores)
@@ -583,7 +582,7 @@ fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
 }
 
 /// Low-priority overflow workers on smaller non-hybrid CPUs (<=12 threads,
-/// e.g. 6C/12T) where `streaming_workers` caps primary workers to 2. They stay
+/// e.g. 6C/12T) where `streaming_workers` caps primary workers at 3. They stay
 /// asleep during light streaming and only assist during
 /// cold-driving bursts or when High/Realtime lanes wait behind busy primaries.
 fn burst_workers_for(base: usize, primary: usize, ecores: usize) -> usize {
@@ -675,15 +674,17 @@ fn scheduler() -> Option<&'static Scheduler> {
             slot += usize::from(started);
             started
         })?;
+        let burst_threshold = (burst_started > 0).then_some(started.max(2));
         {
             let mut lanes = scheduler.lock();
             lanes.primary_workers = started;
-            lanes.burst_threshold = (burst_started > 0).then_some(started.max(2));
+            lanes.burst_threshold = burst_threshold;
         }
         tracing::info!(
             workers = started,
             requested = workers,
             burst = burst_started,
+            burst_pending_reads = ?burst_threshold,
             "dstorage: workers"
         );
         #[cfg(feature = "diagnostics")]
@@ -2051,8 +2052,8 @@ mod queue_tests {
 
     #[test]
     fn dstorage_workers_are_capped_by_installed_memory() {
-        assert_eq!(streaming_workers(12, 12, 0), 2);
-        assert_eq!(streaming_workers(4, 8, 0), 2);
+        assert_eq!(streaming_workers(12, 12, 0), 3);
+        assert_eq!(streaming_workers(4, 8, 0), 3);
         assert_eq!(streaming_workers(1, 1, 0), 1);
         assert_eq!(streaming_workers(2, 2, 0), 2);
         assert_eq!(streaming_workers(12, 12, 6), 6);
@@ -2190,8 +2191,8 @@ mod queue_tests {
 
     #[test]
     fn burst_workers_stay_idle_on_light_load_and_wake_on_backlog_or_urgent_lanes() {
-        assert_eq!(burst_workers_for(4, 2, 0), 2);
-        assert_eq!(burst_workers_for(12, 2, 0), 2);
+        assert_eq!(burst_workers_for(4, 3, 0), 1);
+        assert_eq!(burst_workers_for(12, 3, 0), 2);
         assert_eq!(burst_workers_for(12, 12, 0), 0);
         assert_eq!(burst_workers_for(12, 4, 4), 0);
 
