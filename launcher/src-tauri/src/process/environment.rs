@@ -106,6 +106,8 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_ALLOCATOR_RESETS",
     "LARP_MEM_LOG",
     "LARP_DSTORAGE_ARCHIVES",
+    "LARP_LIGHTING_SPLIT",
+    "LARP_GI_FINE_GRID",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -513,6 +515,12 @@ pub(super) fn build(
     }
     if tuning.hdd_read_cache {
         child.env("LARP_DSTORAGE_ARCHIVES", "1");
+    }
+    if tuning.lighting_split_off {
+        child.env("LARP_LIGHTING_SPLIT", "0");
+    }
+    if !tuning.gi_fine_grid {
+        child.env("LARP_GI_FINE_GRID", "0");
     }
     ctx.play(&mut child, config);
     child.args(["--console", &launch.console]);

@@ -150,7 +150,7 @@ function renderCache(cache: CacheAdvice): string {
 
 const TUNING_DEFAULTS: Tuning = {
   thinPriorityNormal: true, thinStreamYield: true, allocatorResets: false, memLog: false,
-  hddReadCache: false, discordPresence: false, discordClientId: '',
+  hddReadCache: false, lightingSplitOff: true, giFineGrid: true, discordPresence: false, discordClientId: '',
 }
 
 function tuning(): Tuning {
@@ -158,13 +158,15 @@ function tuning(): Tuning {
   return state.config.tuning
 }
 
-type Switch = { key: keyof Tuning; name: string; help: string }
+type Switch = { key: keyof Tuning; name: string; note: string }
 const SWITCHES: Switch[] = [
-  { key: 'thinPriorityNormal', name: 'List translators at normal priority', help: 'LARP_THIN_PRIORITY=normal. Fewer hitches on 6-core CPUs. On by default.' },
-  { key: 'thinStreamYield', name: 'Fewer translators while streaming is busy', help: 'LARP_THIN_STREAM_YIELD=1. Fewer stalls while driving fast. On by default.' },
-  { key: 'hddReadCache', name: 'Hard disk read cache', help: 'LARP_DSTORAGE_ARCHIVES=1. Keeps plain and zlib reads of files on hard disks in the DirectStorage cache (on the drive chosen above), so they are read from the SSD next time. Counts toward the cache cap.' },
-  { key: 'allocatorResets', name: 'Retire command allocators', help: 'LARP_ALLOCATOR_RESETS=600. May lower memory over long sessions, but can cost frame time and cause bright eye-adaptation flashes. Off by default.' },
-  { key: 'memLog', name: 'Memory log', help: 'LARP_MEM_LOG=1. Writes a memory line every 10 s to launcher.log, to find what grows. Off by default.' },
+  { key: 'thinPriorityNormal', name: 'List translators at normal priority', note: 'LARP_THIN_PRIORITY=normal. Fewer hitches on 6-core CPUs. On by default.' },
+  { key: 'thinStreamYield', name: 'Fewer translators while streaming is busy', note: 'LARP_THIN_STREAM_YIELD=1. Fewer stalls while driving fast. On by default.' },
+  { key: 'hddReadCache', name: 'Hard disk read cache', note: 'LARP_DSTORAGE_ARCHIVES=1. Keeps plain and zlib reads of files on hard disks in the DirectStorage cache (on the drive chosen above), so they are read from the SSD next time. Counts toward the cache cap.' },
+  { key: 'lightingSplitOff', name: 'Dark interiors fix: no split lighting', note: 'LARP_LIGHTING_SPLIT=0. Stops indoor stripes, white wash and glitches in dark rooms that appeared with v0.7.4. On by default; may cost a little fps.' },
+  { key: 'giFineGrid', name: 'Fine global illumination grid', note: 'Gives Low, Medium and High global illumination the grid of Ultra (skuza-oss/vodka#1123 by Jaerin): stops flickering indirect light indoors. Skipped automatically when the output is too large (native 4K). On by default.' },
+  { key: 'allocatorResets', name: 'Retire command allocators', note: 'LARP_ALLOCATOR_RESETS=600. May lower memory over long sessions, but can cost frame time and cause bright eye-adaptation flashes. Off by default.' },
+  { key: 'memLog', name: 'Memory log', note: 'LARP_MEM_LOG=1. Writes a memory line every 10 s to launcher.log, to find what grows. Off by default.' },
 ]
 
 function renderTuning(): string {
@@ -178,7 +180,7 @@ function renderTuning(): string {
       <p class="runtime-files-note">${mx('Every switch here is runtime-only: changing it never rebuilds shaders. Changes apply the next time you start the game.')}</p>
       ${SWITCHES.map(s => `
         <label class="storage-switch"><input type="checkbox" data-tuning="${s.key}"${tune[s.key] ? ' checked' : ''}${view.busy ? ' disabled' : ''}>
-          <span><strong>${mx(s.name)}</strong><small>${mx(s.help)}</small></span></label>`).join('')}
+          <span><strong>${mx(s.name)}</strong><small>${mx(s.note)}</small></span></label>`).join('')}
       <label class="storage-switch"><span><strong>${mx('Shader compile threads')}</strong>
         <small>${mx('Prepare shaders (--jobs) and in-game compiling. Auto picks from the CPU and free memory; on 12 GB RAM 4 to 6 is a good manual choice.')}</small></span>
         <select id="tuning-workers">${options}</select></label>

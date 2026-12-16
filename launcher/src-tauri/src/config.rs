@@ -225,6 +225,12 @@ pub struct Tuning {
     /// `LARP_DSTORAGE_ARCHIVES=1`: keep plain and zlib reads of files on
     /// hard disks in the DirectStorage store (skuza-oss/vodka#1480).
     pub hdd_read_cache: bool,
+    /// `LARP_LIGHTING_SPLIT=0`: no split lighting pass (indoor stripes,
+    /// white wash and dark-interior glitches since v0.7.4: #3203, #2676, #3015).
+    pub lighting_split_off: bool,
+    /// Ultra's global illumination grid for low/medium/high (interior
+    /// flicker, #1123); off sets `LARP_GI_FINE_GRID=0`.
+    pub gi_fine_grid: bool,
     /// Discord Rich Presence while the game runs.
     pub discord_presence: bool,
     /// The Discord application id the presence is shown under.
@@ -239,6 +245,8 @@ impl Default for Tuning {
             allocator_resets: false,
             mem_log: false,
             hdd_read_cache: false,
+            lighting_split_off: true,
+            gi_fine_grid: true,
             discord_presence: false,
             discord_client_id: String::new(),
         }

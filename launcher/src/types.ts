@@ -121,6 +121,8 @@ export interface Tuning {
   allocatorResets: boolean
   memLog: boolean
   hddReadCache: boolean
+  lightingSplitOff: boolean
+  giFineGrid: boolean
   discordPresence: boolean
   discordClientId: string
 }

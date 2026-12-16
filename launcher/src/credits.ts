@@ -35,6 +35,7 @@ const PORTS: [string, string, string][] = [
   ['2800', 'fantastic-candy', 'oversized texture buffers released'],
   ['2892', 'fantastic-candy', 'stale ray tracing instance tables released'],
   ['1480', 'fladit123', 'hard disk read cache'],
+  ['1123', 'Jaerin', 'fine global illumination grid (with a resolution guard after LumiFix by bunniejin-joker)'],
 ]
 
 export function showCredits(): Promise<void> {

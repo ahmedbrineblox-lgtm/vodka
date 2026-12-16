@@ -30,7 +30,8 @@ type Level = { id: string; name: string; values: Record<Key, string> }
 
 const all = (quality: string, switches: string): Record<Key, string> => ({
   rt_directional_shadows: quality,
-  rt_local_shadows: quality,
+  // Local RT shadows above low make flickering dark blocks indoors (skuza-oss/vodka#1601).
+  rt_local_shadows: quality === 'default' ? 'default' : 'low',
   rt_dynamic_shadows: switches,
   rt_lod_light_shadows: switches,
   bvh_quality: quality,

@@ -74,7 +74,7 @@ fn empty_config_has_the_windows_wire_defaults() {
         "rememberWindowState": true,
         "tuning": {
             "thinPriorityNormal": true, "thinStreamYield": true, "allocatorResets": false,
-            "memLog": false, "hddReadCache": false, "discordPresence": false, "discordClientId": ""
+            "memLog": false, "hddReadCache": false, "lightingSplitOff": true, "giFineGrid": true, "discordPresence": false, "discordClientId": ""
         },
         "theme": {"preset": "ember", "colors": {}},
         "paths": {

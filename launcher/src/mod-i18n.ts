@@ -123,6 +123,10 @@ const AR: Readonly<Record<string, string>> = {
   'LARP_ALLOCATOR_RESETS=600. May lower memory over long sessions, but can cost frame time and cause bright eye-adaptation flashes. Off by default.':
     'LARP_ALLOCATOR_RESETS=600. قد يقلل الذاكرة في الجلسات الطويلة، لكنه قد يكلّف زمن الفريم ويسبب ومضات تكيّف ضوء ساطعة. مقفول افتراضيًا.',
   'Memory log': 'سجل الذاكرة',
+  'Dark interiors fix: no split lighting': 'إصلاح الأماكن المظلمة: بدون تقسيم الإضاءة',
+  'LARP_LIGHTING_SPLIT=0. Stops indoor stripes, white wash and glitches in dark rooms that appeared with v0.7.4. On by default; may cost a little fps.': 'LARP_LIGHTING_SPLIT=0. يوقف الخطوط والإضاءة البيضاء والجليتشات في الأماكن المظلمة التي ظهرت مع v0.7.4. مفعّل افتراضيًا؛ قد يكلّف فريمات قليلة.',
+  'Fine global illumination grid': 'شبكة إضاءة شاملة دقيقة',
+  'Gives Low, Medium and High global illumination the grid of Ultra (skuza-oss/vodka#1123 by Jaerin): stops flickering indirect light indoors. Skipped automatically when the output is too large (native 4K). On by default.': 'يعطي الإضاءة الشاملة Low وMedium وHigh شبكة Ultra (skuza-oss/vodka#1123 من Jaerin): يوقف رعشة الإضاءة غير المباشرة في الأماكن المغلقة. يُتخطى تلقائيًا إذا كانت الدقة كبيرة جدًا (4K أصلي). مفعّل افتراضيًا.',
   'LARP_MEM_LOG=1. Writes a memory line every 10 s to launcher.log, to find what grows. Off by default.': 'LARP_MEM_LOG=1. يكتب سطر ذاكرة كل 10 ثوانٍ في launcher.log لمعرفة ما يكبر. مقفول افتراضيًا.',
   'Shader compile threads': 'خيوط تجميع الشيدرز',
   'Prepare shaders (--jobs) and in-game compiling. Auto picks from the CPU and free memory; on 12 GB RAM 4 to 6 is a good manual choice.':
