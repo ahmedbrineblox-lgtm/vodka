@@ -2107,7 +2107,8 @@ mod queue_tests {
             let primary = streaming_workers(base, threads, ecores);
             (primary, burst_workers_for(base, primary, ecores))
         };
-        assert_eq!(pool(32, 12, 0), (2, 2));
+        // skuza-oss/vodka#3318: three primary workers on 12-thread CPUs.
+        assert_eq!(pool(32, 12, 0), (3, 2));
         assert_eq!(pool(32, 13, 0), (12, 0));
         assert_eq!(pool(32, 15, 0), (12, 0));
         assert_eq!(pool(32, 16, 0), (12, 0));
