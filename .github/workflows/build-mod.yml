@@ -35,6 +35,26 @@ jobs:
         run: npm install --global pnpm@11.21.0
       - name: Install the pinned Rust toolchain (rust-toolchain.toml)
         run: rustup show
+      # The replacement shaders must be byte-identical to the official release
+      # (DXC 1.8.2502.11, which no public download offers): different bytes
+      # would rename the pipelines that use them and force their recompile.
+      # Take them from the official v0.7.6 package, verified by its SHA256SUMS.
+      - name: Official v0.7.6 replacement shaders
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'vodka-0.7.6'
+          gh release download v0.7.6 --repo skuza-oss/vodka --pattern vodka-win64.zip --pattern SHA256SUMS.txt --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the official v0.7.6 package.' }
+          $zip = Join-Path $dir 'vodka-win64.zip'
+          $want = (Select-String -Path (Join-Path $dir 'SHA256SUMS.txt') -Pattern 'vodka-win64\.zip').Line.Split(' ')[0].ToLower()
+          $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $got) { throw "vodka-win64.zip SHA-256 $got does not match $want" }
+          Expand-Archive $zip (Join-Path $dir 'x')
+          $replace = Get-ChildItem (Join-Path $dir 'x') -Recurse -Directory -Filter shader-replace | Select-Object -First 1
+          if (-not $replace) { throw 'shader-replace missing from the official package' }
+          "OFFICIAL_SHADER_REPLACE=$($replace.FullName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "Official replacement shaders: $((Get-ChildItem $replace.FullName -Recurse -File).Count) files"
       - name: Tests (core library, CLI, launcher UI and Tauri workspace)
         # The runner's default TEMP is an 8.3 short path (C:\Users\RUNNER~1\...),
         # which the DLSS NR model checks rightly treat as a redirected folder.
@@ -42,13 +62,23 @@ jobs:
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
-        run: .\scripts\check.ps1
+        run: |
+          $env:VODKA_SHADER_REPLACE_DIR = $env:OFFICIAL_SHADER_REPLACE
+          .\scripts\check.ps1
       - name: Release build (portable, no installer)
         run: .\scripts\build-release.ps1 -SkipInstaller
+      - name: Ship the official replacement shaders
+        run: |
+          $out = 'dist\vodka-win64\shader-replace'
+          if (-not (Test-Path $out)) { throw "$out missing" }
+          Remove-Item $out -Recurse -Force
+          Copy-Item $env:OFFICIAL_SHADER_REPLACE $out -Recurse
+          Get-ChildItem dist -File | Remove-Item -Force   # zip and sums describe the replaced files
+          "Replacement shaders in the artifact: $((Get-ChildItem $out -Recurse -File).Count) files (official v0.7.6)"
       - name: Upload the portable build
         uses: actions/upload-artifact@v4
         with:
           name: vodka-storage-mod-win64
-          path: dist/**
+          path: dist/vodka-win64/**
           if-no-files-found: error
           retention-days: 30
