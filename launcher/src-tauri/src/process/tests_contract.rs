@@ -134,6 +134,13 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let mut config = fixture(root);
+    // The storage mod's default-on switches are covered by default_play_command.
+    config.tuning = config::Tuning {
+        thin_priority_normal: false,
+        thin_stream_yield: false,
+        lighting_split_off: false,
+        ..Default::default()
+    };
     config.launch = config::LaunchOptions {
         console: "series-x".into(),
         resolution: "2560x1440".into(),
