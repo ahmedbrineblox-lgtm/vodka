@@ -101,6 +101,11 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_DSTORAGE_CACHE_GB",
     "LARP_DSTORAGE_CACHE_DIR",
     "LARP_FAST_DIRS",
+    "LARP_THIN_PRIORITY",
+    "LARP_THIN_STREAM_YIELD",
+    "LARP_ALLOCATOR_RESETS",
+    "LARP_MEM_LOG",
+    "LARP_DSTORAGE_ARCHIVES",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -491,6 +496,23 @@ pub(super) fn build(
 
     if kind == Kind::Shaders {
         return Ok(child);
+    }
+    // Storage optimization mod switches (see config::Tuning); runtime-only.
+    let tuning = &config.tuning;
+    if tuning.thin_priority_normal {
+        child.env("LARP_THIN_PRIORITY", "normal");
+    }
+    if tuning.thin_stream_yield {
+        child.env("LARP_THIN_STREAM_YIELD", "1");
+    }
+    if tuning.allocator_resets {
+        child.env("LARP_ALLOCATOR_RESETS", "600");
+    }
+    if tuning.mem_log {
+        child.env("LARP_MEM_LOG", "1");
+    }
+    if tuning.hdd_read_cache {
+        child.env("LARP_DSTORAGE_ARCHIVES", "1");
     }
     ctx.play(&mut child, config);
     child.args(["--console", &launch.console]);

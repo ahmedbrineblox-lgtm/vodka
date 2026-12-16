@@ -69,3 +69,7 @@
 
 /* Ray tracing level row (Play page). */
 .rt-level .rt-warning { color: var(--warn, #e5a00d); font-size: 12px; }
+
+.storage-tuning { display: grid; gap: 10px; }
+.storage-switch { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; }
+.storage-switch small { display: block; color: var(--fg-muted); }

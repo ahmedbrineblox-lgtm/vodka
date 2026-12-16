@@ -205,6 +205,45 @@ pub const SUPPORTED_GAME_LANGUAGES: &[&str] = &[
     "pl-PL", "ko-KR", "zh-CN", "zh-TW",
 ];
 
+/// Switches added by the storage optimization mod (أحمد معلش (AhmedM3lsh)).
+/// Each maps to a runtime-only core variable (listed in the pipeline
+/// manifest's `RUNTIME_ONLY`), so changing one never rebuilds shaders.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Tuning {
+    /// `LARP_THIN_PRIORITY=normal`: list translators at normal priority
+    /// (fewer hitches on 6-core CPUs, skuza-oss/vodka#3551).
+    pub thin_priority_normal: bool,
+    /// `LARP_THIN_STREAM_YIELD=1`: fewer translators while streaming is
+    /// under pressure (stalls while driving, #1896, #2342).
+    pub thin_stream_yield: bool,
+    /// `LARP_ALLOCATOR_RESETS=600`: retire command allocators (memory);
+    /// can cost frame time and cause eye-adaptation flashes.
+    pub allocator_resets: bool,
+    /// `LARP_MEM_LOG=1`: a memory line every 10 s in launcher.log.
+    pub mem_log: bool,
+    /// `LARP_DSTORAGE_ARCHIVES=1`: keep plain and zlib reads of files on
+    /// hard disks in the DirectStorage store (skuza-oss/vodka#1480).
+    pub hdd_read_cache: bool,
+    /// Discord Rich Presence while the game runs.
+    pub discord_presence: bool,
+    /// The Discord application id the presence is shown under.
+    pub discord_client_id: String,
+}
+
+impl Default for Tuning {
+    fn default() -> Self {
+        Self {
+            thin_priority_normal: true,
+            thin_stream_yield: true,
+            allocator_resets: false,
+            mem_log: false,
+            hdd_read_cache: false,
+            discord_presence: false,
+            discord_client_id: String::new(),
+        }
+    }
+}
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct Config {
@@ -217,6 +256,8 @@ pub struct Config {
     pub language: String,
     #[serde(rename = "rememberWindowState")]
     pub remember_window_state: bool,
+    /// Performance and storage switches of the storage optimization mod.
+    pub tuning: Tuning,
 }
 
 impl Default for Config {
@@ -229,6 +270,7 @@ impl Default for Config {
             theme: Theme::default(),
             language: default_language(),
             remember_window_state: true,
+            tuning: Tuning::default(),
         }
     }
 }

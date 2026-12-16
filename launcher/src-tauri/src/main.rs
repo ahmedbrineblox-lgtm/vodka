@@ -5,6 +5,7 @@ mod budget;
 mod config;
 mod cpu;
 mod diagnostics;
+mod discord;
 mod first_run;
 mod hardware;
 mod instance;
@@ -370,7 +371,14 @@ fn launch_process(
     changes: Values,
 ) -> Reply<()> {
     guarded_start(state, config, |config| {
-        reply(state.runner.start(app, &state.base, config, kind, changes))
+        let presence = (kind == process::Kind::Play).then(|| config.tuning.clone());
+        reply(state.runner.start(app, &state.base, config, kind, changes))?;
+        // Discord Rich Presence (storage mod; off by default, see discord.rs).
+        if let Some(tuning) = presence {
+            let runner = state.runner.clone();
+            discord::start(&tuning, move || runner.busy());
+        }
+        Ok(())
     })
 }
 

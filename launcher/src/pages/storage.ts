@@ -11,7 +11,7 @@ import { saveConfig } from '../persistence'
 import { m, mx } from '../mod-i18n'
 import { formatBytes } from '../render'
 import { state } from '../state'
-import type { Config, Paths } from '../types'
+import type { Config, Paths, Tuning } from '../types'
 import { esc } from '../ui'
 import { views } from '../views'
 
@@ -148,6 +148,62 @@ function renderCache(cache: CacheAdvice): string {
     </article>`
 }
 
+const TUNING_DEFAULTS: Tuning = {
+  thinPriorityNormal: true, thinStreamYield: true, allocatorResets: false, memLog: false,
+  hddReadCache: false, discordPresence: false, discordClientId: '',
+}
+
+function tuning(): Tuning {
+  state.config.tuning = { ...TUNING_DEFAULTS, ...(state.config.tuning ?? {}) }
+  return state.config.tuning
+}
+
+type Switch = { key: keyof Tuning; name: string; help: string }
+const SWITCHES: Switch[] = [
+  { key: 'thinPriorityNormal', name: 'List translators at normal priority', help: 'LARP_THIN_PRIORITY=normal. Fewer hitches on 6-core CPUs. On by default.' },
+  { key: 'thinStreamYield', name: 'Fewer translators while streaming is busy', help: 'LARP_THIN_STREAM_YIELD=1. Fewer stalls while driving fast. On by default.' },
+  { key: 'hddReadCache', name: 'Hard disk read cache', help: 'LARP_DSTORAGE_ARCHIVES=1. Keeps plain and zlib reads of files on hard disks in the DirectStorage cache (on the drive chosen above), so they are read from the SSD next time. Counts toward the cache cap.' },
+  { key: 'allocatorResets', name: 'Retire command allocators', help: 'LARP_ALLOCATOR_RESETS=600. May lower memory over long sessions, but can cost frame time and cause bright eye-adaptation flashes. Off by default.' },
+  { key: 'memLog', name: 'Memory log', help: 'LARP_MEM_LOG=1. Writes a memory line every 10 s to launcher.log, to find what grows. Off by default.' },
+]
+
+function renderTuning(): string {
+  const tune = tuning()
+  const workers = state.config.launch.pipelineWorkers ?? 0
+  const options = [0, 2, 3, 4, 5, 6, 8, 10, 12].map(n =>
+    `<option value="${n}"${n === workers ? ' selected' : ''}>${n ? n : esc(m('Auto'))}</option>`).join('')
+  return `
+    <section aria-labelledby="tuning-heading" class="storage-tuning">
+      <div class="card-head"><h2 class="card-title" id="tuning-heading">${mx('Performance')}</h2></div>
+      <p class="runtime-files-note">${mx('Every switch here is runtime-only: changing it never rebuilds shaders. Changes apply the next time you start the game.')}</p>
+      ${SWITCHES.map(s => `
+        <label class="storage-switch"><input type="checkbox" data-tuning="${s.key}"${tune[s.key] ? ' checked' : ''}${view.busy ? ' disabled' : ''}>
+          <span><strong>${mx(s.name)}</strong><small>${mx(s.help)}</small></span></label>`).join('')}
+      <label class="storage-switch"><span><strong>${mx('Shader compile threads')}</strong>
+        <small>${mx('Prepare shaders (--jobs) and in-game compiling. Auto picks from the CPU and free memory; on 12 GB RAM 4 to 6 is a good manual choice.')}</small></span>
+        <select id="tuning-workers">${options}</select></label>
+      <label class="storage-switch"><input type="checkbox" data-tuning="discordPresence"${tune.discordPresence ? ' checked' : ''}>
+        <span><strong>${mx('Discord Rich Presence')}</strong>
+        <small>${mx('Shows "Playing GTA VI" and the elapsed time in Discord while the game runs. Needs a Discord application ID (create one free at discord.com/developers and paste its ID). Nothing happens when Discord is closed.')}</small></span></label>
+      <label class="storage-switch"><span><strong>${mx('Discord application ID')}</strong></span>
+        <input type="text" id="tuning-discord-id" inputmode="numeric" pattern="[0-9]*" maxlength="32" value="${esc(tune.discordClientId)}" placeholder="123456789012345678"></label>
+    </section>`
+}
+
+async function changeTuning(target: HTMLElement): Promise<boolean> {
+  if (target instanceof HTMLInputElement && target.dataset.tuning) {
+    const key = target.dataset.tuning as keyof Tuning
+    ;(tuning() as Record<string, unknown>)[key] = target.checked
+  } else if (target instanceof HTMLSelectElement && target.id === 'tuning-workers') {
+    state.config.launch.pipelineWorkers = Number(target.value) || 0
+  } else if (target instanceof HTMLInputElement && target.id === 'tuning-discord-id') {
+    tuning().discordClientId = target.value.replace(/\D/g, '').slice(0, 32)
+  } else {
+    return false
+  }
+  await saveConfig()
+  return true
+}
 function renderProgress(): string {
   const p = view.progress
   if (!view.busy) return ''
@@ -170,7 +226,7 @@ function renderStorage(): string {
     return `<section aria-labelledby="storage-heading" id="storage-section" class="storage-section">${head}
       <p class="runtime-detail">${mx('Find the game files that cause the most hard disk reads and place them on a faster drive, keeping free space on every drive.')}</p>
       ${view.error ? `<p class="runtime-detail storage-warn" role="alert">${esc(view.error)}</p>` : ''}
-    </section>`
+    </section>${renderTuning()}`
   }
   const targets = scan.drives.filter(d => fastKind(d.kind))
   const selectedBytes = [...view.selected.keys()].reduce((sum, rel) => sum + (scan.items.find(i => i.rel === rel)?.bytes ?? 0), 0)
@@ -209,7 +265,8 @@ function renderStorage(): string {
       ${renderProgress()}
       ${renderCache(scan.cache)}
       ${view.error ? `<p class="runtime-detail storage-warn" role="alert">${esc(view.error)}</p>` : ''}
-    </section>`
+    </section>
+    ${renderTuning()}`
 }
 
 async function scanStorage(): Promise<void> {
@@ -345,6 +402,10 @@ function mountStorage(): void {
   }
   section.onchange = event => {
     const target = event.target as HTMLElement
+    if (target.closest('.storage-tuning')) {
+      void changeTuning(target)
+      return
+    }
     if (target instanceof HTMLInputElement && target.name === 'storage-mode') {
       view.mode = target.value === 'links' ? 'links' : 'fast'
       return
@@ -370,6 +431,8 @@ function mountStorage(): void {
       views.renderPane()
     }
   }
+  const tuningPanel = document.querySelector<HTMLElement>('.storage-tuning')
+  if (tuningPanel) tuningPanel.onchange = event => { void changeTuning(event.target as HTMLElement) }
   if (!view.scan && !view.loading && !view.error && state.config.paths.gameDir) void scanStorage()
 }
 

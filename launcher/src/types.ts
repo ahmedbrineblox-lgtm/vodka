@@ -114,7 +114,19 @@ export interface PlatformFacts {
   messages: [string, string][]
 }
 
+/** Storage optimization mod switches (launcher config.rs `Tuning`). */
+export interface Tuning {
+  thinPriorityNormal: boolean
+  thinStreamYield: boolean
+  allocatorResets: boolean
+  memLog: boolean
+  hddReadCache: boolean
+  discordPresence: boolean
+  discordClientId: string
+}
+
 export interface Config {
+  tuning?: Tuning
   linux?: LinuxOptions
   rememberWindowState: boolean
   paths: Paths

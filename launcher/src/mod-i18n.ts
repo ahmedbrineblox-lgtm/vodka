@@ -106,7 +106,30 @@ const AR: Readonly<Record<string, string>> = {
   'Graphics Presets (Very Low to Ultra) & Ray Tracing Controls.': 'إعدادات رسومات جاهزة (من منخفض جدًا إلى Ultra) والتحكم في تتبع الأشعة.',
   'Close': 'إغلاق',
   'VODKA by skuza · mod by': 'VODKA من skuza · تعديل',
-  // Ray tracing level.
+  // Performance panel.
+  'Performance': 'الأداء',
+  'Auto': 'تلقائي',
+  'Every switch here is runtime-only: changing it never rebuilds shaders. Changes apply the next time you start the game.':
+    'كل الخيارات هنا وقت تشغيل فقط: تغييرها لا يعيد بناء الشيدرز أبدًا. التغييرات تُطبّق في التشغيل التالي للعبة.',
+  'List translators at normal priority': 'مترجمات القوائم بأولوية عادية',
+  'LARP_THIN_PRIORITY=normal. Fewer hitches on 6-core CPUs. On by default.': 'LARP_THIN_PRIORITY=normal. تقطيع أقل على معالجات 6 أنوية. مفعّل افتراضيًا.',
+  'Fewer translators while streaming is busy': 'مترجمات أقل أثناء ضغط البث',
+  'LARP_THIN_STREAM_YIELD=1. Fewer stalls while driving fast. On by default.': 'LARP_THIN_STREAM_YIELD=1. توقفات أقل أثناء القيادة السريعة. مفعّل افتراضيًا.',
+  'Hard disk read cache': 'كاش قراءة الهارد',
+  'LARP_DSTORAGE_ARCHIVES=1. Keeps plain and zlib reads of files on hard disks in the DirectStorage cache (on the drive chosen above), so they are read from the SSD next time. Counts toward the cache cap.':
+    'LARP_DSTORAGE_ARCHIVES=1. يحفظ القراءات العادية وقراءات zlib لملفات الهارد في كاش DirectStorage (على القرص المختار بالأعلى)، فتُقرأ من الـ SSD المرة التالية. يُحسب ضمن حد الكاش.',
+  'Retire command allocators': 'تدوير الـ command allocators',
+  'LARP_ALLOCATOR_RESETS=600. May lower memory over long sessions, but can cost frame time and cause bright eye-adaptation flashes. Off by default.':
+    'LARP_ALLOCATOR_RESETS=600. قد يقلل الذاكرة في الجلسات الطويلة، لكنه قد يكلّف زمن الفريم ويسبب ومضات تكيّف ضوء ساطعة. مقفول افتراضيًا.',
+  'Memory log': 'سجل الذاكرة',
+  'LARP_MEM_LOG=1. Writes a memory line every 10 s to launcher.log, to find what grows. Off by default.': 'LARP_MEM_LOG=1. يكتب سطر ذاكرة كل 10 ثوانٍ في launcher.log لمعرفة ما يكبر. مقفول افتراضيًا.',
+  'Shader compile threads': 'خيوط تجميع الشيدرز',
+  'Prepare shaders (--jobs) and in-game compiling. Auto picks from the CPU and free memory; on 12 GB RAM 4 to 6 is a good manual choice.':
+    'لتجهيز الشيدرز (--jobs) والتجميع داخل اللعبة. التلقائي يختار حسب المعالج والذاكرة الفارغة؛ على 12 جيجا رام اختيار 4 إلى 6 مناسب.',
+  'Discord Rich Presence': 'حالة ديسكورد (Rich Presence)',
+  'Shows "Playing GTA VI" and the elapsed time in Discord while the game runs. Needs a Discord application ID (create one free at discord.com/developers and paste its ID). Nothing happens when Discord is closed.':
+    'يعرض "Playing GTA VI" والوقت المنقضي في ديسكورد أثناء اللعب. يحتاج معرّف تطبيق ديسكورد (أنشئه مجانًا من discord.com/developers والصق المعرّف). لا يحدث شيء إذا كان ديسكورد مغلقًا.',
+  'Discord application ID': 'معرّف تطبيق ديسكورد',  // Ray tracing level.
   'Ray tracing': 'تتبع الأشعة',
   'Game default': 'افتراضي اللعبة',
   'Off (safe minimum)': 'إيقاف (الحد الأدنى الآمن)',
