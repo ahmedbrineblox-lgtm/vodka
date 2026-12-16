@@ -36,6 +36,12 @@ jobs:
       - name: Install the pinned Rust toolchain (rust-toolchain.toml)
         run: rustup show
       - name: Tests (core library, CLI, launcher UI and Tauri workspace)
+        # The runner's default TEMP is an 8.3 short path (C:\Users\RUNNER~1\...),
+        # which the DLSS NR model checks rightly treat as a redirected folder.
+        # Use the runner's own long-named temp folder instead.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: .\scripts\check.ps1
       - name: Release build (portable, no installer)
         run: .\scripts\build-release.ps1 -SkipInstaller
