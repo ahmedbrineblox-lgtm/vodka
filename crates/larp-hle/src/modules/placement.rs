@@ -978,6 +978,46 @@ fn record_at_priority<T>(
     record()
 }
 
+/// The lowest priority a title thread is given (`LARP_TITLE_PRIORITY_MIN`,
+/// default `-2` = `THREAD_PRIORITY_LOWEST`; `off` gives the title's own).
+/// Ported from skuza-oss/vodka#1588 by marquezinii.
+///
+/// The title runs its streaming loader at `THREAD_PRIORITY_IDLE`, which on
+/// the console is under everything else it runs and nothing more. On a PC
+/// the driver's background shader compiler (the "D3D Background Thread"s)
+/// is at that priority too, so the loader shares with it what the other
+/// threads leave and what the title streams waits for it. At lowest it is
+/// still under every other thread of the title and of the layer.
+fn title_priority_min() -> Option<i32> {
+    static MIN: OnceLock<Option<i32>> = OnceLock::new();
+    *MIN.get_or_init(|| {
+        const THREAD_PRIORITY_LOWEST: i32 = -2;
+        const THREAD_PRIORITY_IDLE: i32 = -15;
+        let min = match std::env::var("LARP_TITLE_PRIORITY_MIN").as_deref().map(str::trim) {
+            Ok(s) if s.eq_ignore_ascii_case("off") || s.eq_ignore_ascii_case("none") => None,
+            Ok(s) => Some(s.parse::<i32>().map_or(THREAD_PRIORITY_LOWEST, |v| v.clamp(THREAD_PRIORITY_IDLE, 0))),
+            Err(_) => Some(THREAD_PRIORITY_LOWEST),
+        };
+        tracing::info!(
+            min_priority = ?min,
+            "title thread priority floor: a title thread that asks for less is kept above the host's idle work \
+             (LARP_TITLE_PRIORITY_MIN=off disables)"
+        );
+        min
+    })
+}
+
+/// The priority a title thread gets for the one it asks: time critical and
+/// the background mode values as asked, else no lower than `min` and no
+/// higher than `max` (the cap wins where a floor is set above it).
+fn title_priority(asked: i32, max: Option<i32>, min: Option<i32>) -> i32 {
+    if asked >= THREAD_PRIORITY_TIME_CRITICAL {
+        return asked;
+    }
+    let floored = min.map_or(asked, |min| asked.max(min));
+    max.map_or(floored, |max| floored.min(max))
+}
+
 /// Clamps non-realtime title `SetThreadPriority` requests to [`title_priority_max`]
 /// so high-priority Xbox worker threads cannot starve D3D12/submit threads on 6C/12T,
 /// while ALWAYS preserving `THREAD_PRIORITY_TIME_CRITICAL` (`>= 15`) so the title's
@@ -993,14 +1033,7 @@ fn set_thread_priority(
     register: impl FnOnce() -> Option<ProAudio>,
 ) -> i32 {
     use windows_sys::Win32::System::Threading::{GetCurrentThreadId, GetThreadId};
-    let clamped = if priority >= THREAD_PRIORITY_TIME_CRITICAL {
-        priority
-    } else {
-        match title_priority_max() {
-            Some(max_p) if priority > max_p => max_p,
-            _ => priority,
-        }
-    };
+    let clamped = title_priority(priority, title_priority_max(), title_priority_min());
     let result = host!("kernel32.dll", "SetThreadPriority": extern "system" fn(*mut c_void, i32) -> i32)(thread, clamped);
     if result == 0 {
         return result;
@@ -1071,7 +1104,24 @@ pub(crate) fn module() -> HleModule {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::{AudioCores, CONSOLE_PROCESSORS, Mode, fastest_mask, largest_cache_mask, select_cores};
+    use super::{AudioCores, CONSOLE_PROCESSORS, Mode, fastest_mask, largest_cache_mask, select_cores, title_priority};
+
+    #[test]
+    fn a_title_thread_at_idle_is_kept_above_the_hosts_idle_work() {
+        const IDLE: i32 = -15;
+        const LOWEST: i32 = -2;
+        const CAP: Option<i32> = Some(1);
+        assert_eq!(title_priority(IDLE, CAP, Some(LOWEST)), LOWEST);
+        for asked in [LOWEST, -1, 0, 1] {
+            assert_eq!(title_priority(asked, CAP, Some(LOWEST)), asked);
+        }
+        assert_eq!(title_priority(2, CAP, Some(LOWEST)), 1);
+        for asked in [15, 0x0001_0000, 0x0002_0000] {
+            assert_eq!(title_priority(asked, CAP, Some(LOWEST)), asked);
+        }
+        assert_eq!(title_priority(IDLE, CAP, None), IDLE);
+        assert_eq!(title_priority(IDLE, Some(-1), Some(0)), -1);
+    }
 
     pub(crate) fn frame_counts(physical: usize, smt: bool, efficiency: usize) -> (usize, usize) {
         let width = if smt { 2 } else { 1 };
