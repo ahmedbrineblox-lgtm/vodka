@@ -464,7 +464,26 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     // an excessive --jobs value by the number of containers in advance.
     let amd = emit::host_is_amd();
     let threads = worker_threads(jobs, logical, pipelines, amd, |n| n).min(logical.max(24));
-    let slots = || larp_gpu::pipeline::compile_budget(threads);
+    // Storage optimization mod: Fast mode only translates (no driver
+    // pipelines, no driver memory), so memory does not throttle it. With
+    // pipelines, a lower budget applies at once but a higher one returns a
+    // worker per LIMIT_INTERVAL, so the pool does not swing between all
+    // threads and two around the memory threshold.
+    let ramp = Mutex::new((threads, Instant::now()));
+    let slots = || {
+        if !pipelines {
+            return (threads, None);
+        }
+        let (want, reason) = larp_gpu::pipeline::compile_budget(threads);
+        let mut current = lock(&ramp);
+        let now = Instant::now();
+        if want < current.0 {
+            *current = (want, now);
+        } else if want > current.0 && now.duration_since(current.1) >= LIMIT_INTERVAL {
+            *current = (current.0 + 1, now);
+        }
+        (current.0.max(1), reason)
+    };
     let queue = Queue::default();
     let stats = Mutex::new(Stats::default());
     // A failed stub pair does not identify a failing gameplay pipeline.
