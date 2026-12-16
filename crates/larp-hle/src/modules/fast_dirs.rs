@@ -149,20 +149,22 @@ pub(crate) fn redirect(tail: &[u16], original: &[u16]) -> Option<Vec<u16>> {
     }
     let tail = normalize(tail)?;
     let key = key(&tail);
-    let mut choices = choices();
-    if let Some(choice) = choices.get(&key) {
+    if let Some(choice) = choices().get(&key) {
         if choice.host.is_some() {
             SERVED_OPENS.fetch_add(1, Relaxed);
         }
         return choice.host.clone();
     }
+    // Decided without the lock: the disk is asked for metadata below, and a
+    // hard disk must not hold every other open behind it. Two threads may
+    // decide the same file at once; they reach the same answer.
     let shown = String::from_utf16_lossy(&tail);
     let Ok(meta) = std::fs::metadata(os(original)) else {
         // The title also probes for files that do not exist.
         return None;
     };
     if !meta.is_file() {
-        choices.insert(key, Choice { host: None, size: 0, time: 0 });
+        choices().insert(key, Choice { host: None, size: 0, time: 0 });
         return None;
     }
     let (size, time) = (meta.file_size(), meta.last_write_time());
@@ -193,7 +195,7 @@ pub(crate) fn redirect(tail: &[u16], original: &[u16]) -> Option<Vec<u16>> {
             break;
         }
     }
-    choices.insert(key, Choice { host: host.clone(), size, time });
+    choices().entry(key).or_insert(Choice { host: host.clone(), size, time });
     host
 }
 
