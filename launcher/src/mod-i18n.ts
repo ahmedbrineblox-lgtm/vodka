@@ -105,6 +105,7 @@ const AR: Readonly<Record<string, string>> = {
     'مدير التخزين متعدد الأقراص وتحسين الهارد: نسخ سريعة مُتحقق منها على الـ SSD (LARP_FAST_DIRS)، وروابط اختيارية، واستعادة الكل، ومجلد لكاش DirectStorage وحد آمن تلقائي للكاش.',
   'Graphics Presets (Very Low to Ultra) & Ray Tracing Controls.': 'إعدادات رسومات جاهزة (من منخفض جدًا إلى Ultra) والتحكم في تتبع الأشعة.',
   'Close': 'إغلاق',
+  'Community fixes included (open pull requests to skuza-oss/vodka, GPL-3.0-or-later)': 'إصلاحات المجتمع المضمّنة (طلبات دمج مفتوحة على skuza-oss/vodka، رخصة GPL-3.0-or-later)',
   'VODKA by skuza · mod by': 'VODKA من skuza · تعديل',
   // Performance panel.
   'Performance': 'الأداء',

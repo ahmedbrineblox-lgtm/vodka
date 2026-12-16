@@ -73,3 +73,4 @@
 .storage-tuning { display: grid; gap: 10px; }
 .storage-switch { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; }
 .storage-switch small { display: block; color: var(--fg-muted); }
+.credits-dialog .credits-ports { max-height: 180px; overflow-y: auto; font-size: 12px; }
