@@ -72,13 +72,13 @@ pub(crate) fn start(tuning: &Tuning, running: impl Fn() -> bool + Send + 'static
     let client_id = tuning.discord_client_id.trim().to_owned();
     let spawned = std::thread::Builder::new().name("vodka-discord".into()).spawn(move || {
         let Some(mut pipe) = open_pipe() else {
-            tracing::info!("discord presence: Discord is not running");
+            eprintln!("discord presence: Discord is not running");
             return;
         };
         let started = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
         let handshake = serde_json::json!({ "v": 1, "client_id": client_id });
         if pipe.write_all(&frame(HANDSHAKE, &handshake)).is_err() || read_frame(&mut pipe).is_none() {
-            tracing::info!("discord presence: handshake failed");
+            eprintln!("discord presence: handshake failed");
             return;
         }
         let activity = serde_json::json!({
@@ -94,17 +94,17 @@ pub(crate) fn start(tuning: &Tuning, running: impl Fn() -> bool + Send + 'static
             },
         });
         if pipe.write_all(&frame(FRAME, &activity)).is_err() || read_frame(&mut pipe).is_none() {
-            tracing::info!("discord presence: could not set the activity");
+            eprintln!("discord presence: could not set the activity");
             return;
         }
-        tracing::info!("discord presence: shown");
+        eprintln!("discord presence: shown");
         while running() {
             std::thread::sleep(POLL);
         }
         // Dropping the pipe ends the presence.
     });
     if let Err(error) = spawned {
-        tracing::warn!(%error, "discord presence: no thread");
+        eprintln!("discord presence: no thread: {error}");
     }
 }
 
