@@ -8376,14 +8376,25 @@ impl Host {
         let kind = crate::queues::allocator_kind(compute);
         let is_compute = kind == crate::allocators::COMPUTE;
         let finished = FINISHED.load(Ordering::Acquire);
-        let (leases, kept) = {
+        let (leases, kept, released) = {
             let pool_lock = if is_compute { &SMALL_COMPUTE_LISTS } else { &SMALL_LISTS };
             let mut pool = pool_lock.lock().unwrap_or_else(|e| e.into_inner());
             let leases = completed_leases(pool.iter_mut().map(|(n, lease, ..)| (*n, lease)), finished);
+            // The copies a finished entry names are needed only until its
+            // submission finished: give them back now instead of when that
+            // entry is next reused (storage optimization mod; a pool sized
+            // for a peak otherwise keeps readback copies alive for long).
+            let released: Vec<Vec<std::sync::Arc<crate::shadow::Shadow>>> = pool
+                .iter_mut()
+                .filter(|(n, ..)| *n <= finished)
+                .map(|(.., held)| std::mem::take(held))
+                .filter(|held| !held.is_empty())
+                .collect();
             let kept = pool.iter().position(|(n, ..)| *n <= finished).map(|i| pool.swap_remove(i));
-            (leases, kept)
+            (leases, kept, released)
         };
         drop(leases);
+        drop(released);
         let list = match kept {
             Some((_, _, list, held)) => {
                 drop(held);

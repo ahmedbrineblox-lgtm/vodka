@@ -31,14 +31,30 @@ const SIXTIETH: Duration = Duration::from_micros(16_667);
 /// frame pacing.
 const SPIN_MARGIN: Duration = Duration::from_micros(1500);
 
+/// The spin margin this run uses: [`SPIN_MARGIN`] unless
+/// `LARP_FRAME_SPIN_US` sets another (0 to 5000 microseconds; 0 sleeps the
+/// whole wait). A smaller margin returns CPU time to other threads on
+/// 6-core machines at the cost of coarser frame pacing (storage
+/// optimization mod; runtime-only, see the pipeline manifest).
+fn spin_margin() -> Duration {
+    static MARGIN: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *MARGIN.get_or_init(|| {
+        std::env::var("LARP_FRAME_SPIN_US")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .map_or(SPIN_MARGIN, |us| Duration::from_micros(us.min(5000)))
+    })
+}
+
 /// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps up to
-/// [`SPIN_MARGIN`] before the deadline and spins the remaining tail.
+/// [`spin_margin`] before the deadline and spins the remaining tail.
 fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
     if wait.is_zero() {
         return (Duration::ZERO, Duration::ZERO);
     }
-    if wait > SPIN_MARGIN {
-        (wait - SPIN_MARGIN, SPIN_MARGIN)
+    let margin = spin_margin();
+    if wait > margin {
+        (wait - margin, margin)
     } else {
         (Duration::ZERO, wait)
     }
