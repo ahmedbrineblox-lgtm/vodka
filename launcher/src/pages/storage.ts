@@ -195,7 +195,7 @@ function renderTuning(): string {
 async function changeTuning(target: HTMLElement): Promise<boolean> {
   if (target instanceof HTMLInputElement && target.dataset.tuning) {
     const key = target.dataset.tuning as keyof Tuning
-    ;(tuning() as Record<string, unknown>)[key] = target.checked
+    Object.assign(tuning(), { [key]: target.checked })
   } else if (target instanceof HTMLSelectElement && target.id === 'tuning-workers') {
     state.config.launch.pipelineWorkers = Number(target.value) || 0
   } else if (target instanceof HTMLInputElement && target.id === 'tuning-discord-id') {
