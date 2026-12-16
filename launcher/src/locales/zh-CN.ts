@@ -1,5 +1,7 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Very Low": "极低",
+  "Motion blur {0}": "动态模糊：{0}",
   "Approx. VRAM fit": "显存占用估算",
   "{0} / {1} GB usable": "{0} / {1} GB 可用",
   "Heavy VRAM": "显存占用高",

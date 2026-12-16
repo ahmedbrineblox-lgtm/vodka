@@ -17,6 +17,7 @@ mod runtimes;
 mod save_import;
 mod settings;
 mod shortcut;
+mod storage;
 mod updater;
 mod window_state;
 
@@ -33,7 +34,7 @@ use anyhow::{Context, Result, ensure};
 use config::{Config, LaunchOptions, validate_path};
 use serde::Serialize;
 use settings::Values;
-use tauri::{AppHandle, Manager, State, WindowEvent, async_runtime};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent, async_runtime};
 
 #[derive(Clone)]
 struct Launcher {
@@ -504,6 +505,8 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("fluxer", "https://fluxer.gg/KWtkSeP9"),
     ("kofi", "https://ko-fi.com/skuza"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
+    ("vodka-source", "https://github.com/skuza-oss/vodka"),
+    ("larp-source", "https://github.com/larpcity/larp"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
 ];
 
@@ -565,6 +568,102 @@ fn open_link(name: String) -> Reply<()> {
     })())
 }
 
+
+// Storage manager (Storage Optimization mod): see `storage.rs`.
+
+/// Sends copy progress to the window as `storage-progress`.
+struct StorageProgress(AppHandle);
+
+impl storage::Report for StorageProgress {
+    fn report(&self, progress: storage::Progress) {
+        let _ = self.0.emit("storage-progress", &progress);
+    }
+}
+
+/// Files may move only while neither the game nor another operation runs.
+fn storage_guard(state: &Launcher) -> Reply<MutexGuard<'_, ()>> {
+    let operation = state
+        .operations
+        .try_lock()
+        .map_err(|_| "Another launcher operation is in progress".to_owned())?;
+    if state.runner.busy() {
+        return Err("Stop the game before moving game files.".into());
+    }
+    if vodka_running() {
+        return Err("Close VODKA (vodka.exe) before moving game files.".into());
+    }
+    Ok(operation)
+}
+
+#[cfg(windows)]
+fn vodka_running() -> bool {
+    platform::checks::processes().iter().any(|p| p == "vodka.exe")
+}
+
+#[cfg(not(windows))]
+fn vodka_running() -> bool {
+    false
+}
+
+#[tauri::command]
+async fn storage_scan(state: State<'_, Launcher>, config: Config) -> Reply<storage::Scan> {
+    let base = state.base.clone();
+    async_runtime::spawn_blocking(move || reply(storage::scan(&base, &config)))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn storage_apply(
+    app: AppHandle,
+    state: State<'_, Launcher>,
+    config: Config,
+    picks: Vec<storage::Pick>,
+    mode: storage::Mode,
+    verify: Option<storage::Verify>,
+) -> Reply<storage::Outcome> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        let _operation = storage_guard(&state)?;
+        let report = StorageProgress(app);
+        reply(storage::apply(&state.base, config, picks, mode, verify.unwrap_or_default(), &report))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn storage_restore_all(app: AppHandle, state: State<'_, Launcher>, config: Config) -> Reply<storage::Outcome> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        let _operation = storage_guard(&state)?;
+        reply(storage::restore_all(&state.base, config, &StorageProgress(app)))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn storage_cleanup_backups(state: State<'_, Launcher>) -> Reply<u64> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        let _operation = storage_guard(&state)?;
+        reply(storage::cleanup_backups(&state.base))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn storage_move_core(app: AppHandle, state: State<'_, Launcher>, config: Config, target: PathBuf) -> Reply<Config> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        let _operation = storage_guard(&state)?;
+        reply(storage::move_core(config, &target, &StorageProgress(app)))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
 #[tauri::command]
 fn list_mods(config: Config) -> mods::ModList {
     mods::list(&config)
@@ -730,6 +829,11 @@ fn main() {
             toggle_vise,
             toggle_vise_item,
             open_link,
+            storage_scan,
+            storage_apply,
+            storage_restore_all,
+            storage_cleanup_backups,
+            storage_move_core,
             pc_checks,
             pc_fix,
             find_saves,

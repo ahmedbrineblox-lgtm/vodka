@@ -1,4 +1,6 @@
 export default {
+  "Very Low": "Çok düşük",
+  "Motion blur {0}": "Hareket bulanıklığı: {0}",
   "Approx. VRAM fit": "Tahmini VRAM kullanımı",
   "{0} / {1} GB usable": "{0} / {1} GB kullanılabilir",
   "Heavy VRAM": "Yüksek VRAM kullanımı",

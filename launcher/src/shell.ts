@@ -1,6 +1,10 @@
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { applyGraphicsPreset } from './graphics-presets'
+import { showCredits } from './credits'
+import { mx } from './mod-i18n'
+import { runStorageAction } from './pages/storage'
+import { applyRtLevel } from './rt-level'
 import { handleFitAction } from './vram-fit'
 import { setPlayWhenDone } from './preparation'
 import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu } from './updates'
@@ -610,6 +614,23 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'open-link':
       await invoke<void>('open_link', { name: triggerBtn?.dataset.link ?? '' })
       break
+    case 'open-credits':
+      await showCredits()
+      break
+    case 'rt-level':
+      applyRtLevel(triggerBtn?.dataset.level ?? '')
+      break
+    case 'storage-scan':
+    case 'storage-plan':
+    case 'storage-apply':
+    case 'storage-restore':
+    case 'storage-cleanup':
+    case 'storage-move-core':
+    case 'storage-cache-cap':
+    case 'storage-cache-dir':
+    case 'storage-cache-dir-reset':
+      await runStorageAction(name)
+      break
     case 'setup-recheck':
     case 'setup-pagefile':
     case 'setup-fix':
@@ -706,6 +727,10 @@ function mountShell(): void {
               <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support VODKA on Ko-fi')}">
                 <span class="rail-link-icon">${icons.kofi}</span>
                 <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
+              </button>
+              <button type="button" class="rail-link credits" data-action="open-credits" title="${mx('Credits')}">
+                <span class="rail-link-icon" aria-hidden="true">©</span>
+                <span class="rail-link-text"><strong>${mx('Credits')}</strong><small>${mx('VODKA by skuza · mod by')} <bdi>أحمد معلش</bdi></small></span>
               </button>
             </div>
             ${updateMenu()}

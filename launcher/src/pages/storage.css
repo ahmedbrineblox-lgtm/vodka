@@ -1,0 +1,71 @@
+/* Storage manager (Storage Optimization mod by أحمد معلش (AhmedM3lsh)). */
+.storage-section { display: grid; gap: 12px; }
+.storage-drives {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.storage-drive {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--raise);
+  display: grid;
+  gap: 6px;
+}
+.storage-drive-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.storage-bar {
+  position: relative;
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-hover, rgba(127, 127, 127, 0.2));
+}
+.storage-bar-used { background: var(--fg-muted); opacity: 0.55; }
+.storage-bar-plan { background: var(--accent, #4c9aff); }
+.storage-bar-headroom {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  background: repeating-linear-gradient(45deg, rgba(229, 72, 77, 0.55) 0 4px, transparent 4px 8px);
+}
+.storage-fast { color: var(--ok, #2fb171); }
+.storage-slow { color: var(--warn, #e5a00d); }
+.storage-warn { color: var(--warn, #e5a00d); }
+.storage-p3 { font-weight: 700; }
+.storage-mode {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  display: grid;
+  gap: 8px;
+}
+.storage-mode label { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: start; }
+.storage-mode label small { grid-column: 2; color: var(--fg-muted); }
+.storage-verify { font-size: 13px; color: var(--fg-muted); }
+.storage-table-wrap { overflow-x: auto; }
+.storage-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.storage-table th, .storage-table td {
+  text-align: start;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.storage-table th { color: var(--fg-muted); font-weight: 600; }
+.storage-table small { color: var(--fg-muted); }
+.storage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.storage-progress { display: grid; gap: 4px; font-size: 13px; }
+.storage-progress progress { width: 100%; }
+.storage-cache { border-top: 1px solid var(--border); }
+
+/* Credits dialog. */
+.credits-dialog { max-width: 560px; }
+.credits-dialog dl { display: grid; gap: 10px; margin: 0; }
+.credits-dialog dt { font-size: 12px; color: var(--fg-muted); }
+.credits-dialog dd { margin: 2px 0 0; }
+.credits-dialog ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.credits-dialog .credits-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.rail-link.credits .rail-link-icon { font-weight: 800; }
+
+/* Ray tracing level row (Play page). */
+.rt-level .rt-warning { color: var(--warn, #e5a00d); font-size: 12px; }

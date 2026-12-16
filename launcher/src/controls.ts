@@ -314,6 +314,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'dstorageCacheGb',
     label: 'DirectStorage Cache Cap',
+    // Storage mod: the recommended cap and its reasons are shown in System → Storage.
     description: '',
     control: 'integer',
     min: 0,

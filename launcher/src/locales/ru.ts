@@ -1,5 +1,7 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Very Low": "Очень низкий",
+  "Motion blur {0}": "Размытие в движении: {0}",
   "Approx. VRAM fit": "Оценка расхода видеопамяти",
   "{0} / {1} GB usable": "{0} / {1} ГБ доступно",
   "Heavy VRAM": "Высокий расход видеопамяти",

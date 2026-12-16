@@ -62,6 +62,8 @@ function detecting(tab, saved) {
     icons: {}, friendlyDescriptions: {}, esc: String, tx: String, isTitleModified: () => true,
     percentageKeys: new Set(), displayChoice: app.settingValue, renderResolutionSelectHtml: () => '', renderUpscalerModeSelectHtml: () => '',
     renderPresetRow: () => ({ hint: '', control: '' }), runtimeNote: () => '', renderFitHint: () => '',
+    // Ray tracing row (Graphics mod): its own module, stubbed like the preset row.
+    renderRtRow: () => ({ label: '', hint: '', control: '' }),
   })
   if (tab === 'Play') app.updateQuickGraphics()
   else app.drawSettingsTabContent()

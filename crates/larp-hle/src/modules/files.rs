@@ -176,6 +176,85 @@ pub(crate) fn translate(path: &[u16]) -> Option<Vec<u16>> {
     Some(out)
 }
 
+/// The package drive (`G:`), where the title's own files are.
+const PACKAGE: u16 = b'G' as u16;
+
+/// The path below the drive root of a title path on the package drive.
+fn package_tail(path: &[u16]) -> Option<&[u16]> {
+    let rest = path.strip_prefix(&VERBATIM[..]).unwrap_or(path);
+    let &[letter, colon, ..] = rest else {
+        return None;
+    };
+    if colon != u16::from(b':') {
+        return None;
+    }
+    let letter = u8::try_from(letter).ok().filter(u8::is_ascii_alphabetic)?;
+    (u16::from(letter.to_ascii_uppercase()) == PACKAGE).then(|| &rest[2..])
+}
+
+/// A fast copy of a package file (`fast_dirs`) for an open that reads
+/// only, else `host` unchanged.
+fn fast(path: &[u16], host: Option<Vec<u16>>) -> Option<Vec<u16>> {
+    let original = host?;
+    if !super::fast_dirs::enabled() {
+        return Some(original);
+    }
+    let copy = package_tail(path).and_then(|tail| super::fast_dirs::redirect(tail, &original));
+    Some(copy.unwrap_or(original))
+}
+
+/// The original's size and modification time when the title's `path` (its
+/// own spelling) was opened from a fast copy (`fast_dirs::original_meta`).
+pub(crate) fn fast_original(path: &str) -> Option<(u64, u64)> {
+    let wide: Vec<u16> = path.encode_utf16().collect();
+    super::fast_dirs::original_meta(package_tail(&wide)?)
+}
+
+/// `CreateFile*` access rights that can change a file or its metadata.
+const WRITE_ACCESS: u32 = 0x4000_0000 // GENERIC_WRITE
+    | 0x1000_0000 // GENERIC_ALL
+    | 0x0200_0000 // MAXIMUM_ALLOWED
+    | 0x0002 // FILE_WRITE_DATA
+    | 0x0004 // FILE_APPEND_DATA
+    | 0x0010 // FILE_WRITE_EA
+    | 0x0100 // FILE_WRITE_ATTRIBUTES
+    | 0x0001_0000 // DELETE
+    | 0x0004_0000 // WRITE_DAC
+    | 0x0008_0000; // WRITE_OWNER
+
+/// Whether a `CreateFile*` call opens an existing file to read it only.
+fn reads_only(access: u32, disposition: u32) -> bool {
+    const OPEN_EXISTING: u32 = 3;
+    disposition == OPEN_EXISTING && access & WRITE_ACCESS == 0
+}
+
+/// Whether a C runtime mode (`"rb"`, `"r, ccs=UTF-8"`) only reads.
+fn mode_reads_only(mut mode: impl Iterator<Item = u16>) -> bool {
+    mode.next() == Some(u16::from(b'r')) && mode.all(|c| c != u16::from(b'+'))
+}
+
+/// A NUL-terminated wide string as an iterator (empty for null).
+fn units(text: *const u16) -> impl Iterator<Item = u16> {
+    let mut at = 0usize;
+    std::iter::from_fn(move || {
+        if text.is_null() {
+            return None;
+        }
+        // SAFETY: a NUL-terminated string; reading stops at the NUL.
+        let c = unsafe { *text.add(at) };
+        at += 1;
+        (c != 0).then_some(c)
+    })
+}
+
+/// Whether `_open` flags only read (`_O_RDONLY`, no create, truncate or
+/// append).
+fn flags_read_only(flags: i32) -> bool {
+    const ACCESS: i32 = 0x0003; // _O_WRONLY | _O_RDWR
+    const CHANGES: i32 = 0x0100 | 0x0200 | 0x0008; // _O_CREAT | _O_TRUNC | _O_APPEND
+    flags & ACCESS == 0 && flags & CHANGES == 0
+}
+
 /// A title's wide path: the host path when it is on a virtual drive, else
 /// the title's own pointer.
 struct Wide(*const u16, Option<Vec<u16>>);
@@ -200,6 +279,30 @@ fn wide(path: *const u16) -> Wide {
     Wide(path, host)
 }
 
+/// [`wide`] for an open that only reads: a fast copy of a package file
+/// when there is one ([`fast`]).
+fn wide_read(path: *const u16) -> Wide {
+    let Wide(title, host) = wide(path);
+    if host.is_none() || !super::fast_dirs::enabled() {
+        return Wide(title, host);
+    }
+    // SAFETY: the title passes a NUL-terminated path (checked non-null by `wide`).
+    let path_slice = unsafe {
+        let len = (0..).take_while(|&i| *title.add(i) != 0).count();
+        std::slice::from_raw_parts(title, len)
+    };
+    Wide(title, fast(path_slice, host))
+}
+
+/// [`narrow`] for an open that only reads ([`wide_read`]).
+fn narrow_read(path: *const c_char) -> Option<Vec<u16>> {
+    let (title, host) = narrow_parts(path)?;
+    if !super::fast_dirs::enabled() {
+        return host;
+    }
+    fast(&title, host)
+}
+
 /// Every title path at trace level, with the host path if rewritten.
 fn trace(path: &[u16], host: Option<&[u16]>) {
     tracing::trace!(
@@ -212,6 +315,12 @@ fn trace(path: &[u16], host: Option<&[u16]>) {
 /// A narrow path (ANSI code page, as the host decodes it) on a virtual
 /// drive, as a wide host path.
 fn narrow(path: *const c_char) -> Option<Vec<u16>> {
+    narrow_parts(path)?.1
+}
+
+/// The title's narrow path decoded to UTF-16 (without its NUL) and its host
+/// path if it is on a virtual drive; `None` when it is not a drive path.
+fn narrow_parts(path: *const c_char) -> Option<(Vec<u16>, Option<Vec<u16>>)> {
     if path.is_null() {
         return None;
     }
@@ -235,7 +344,7 @@ fn narrow(path: *const c_char) -> Option<Vec<u16>> {
     };
     let host = translate(&wide);
     trace(&wide, host.as_deref());
-    host
+    Some((wide, host))
 }
 
 /// An ASCII mode string (`"rb"`, `"w, ccs=UTF-8"`) for a wide CRT call.
@@ -262,7 +371,7 @@ pub extern "system" fn CreateFileW(
     flags: u32,
     template: Handle,
 ) -> Handle {
-    let p = wide(path);
+    let p = if reads_only(access, disposition) { wide_read(path) } else { wide(path) };
     host!("kernel32.dll", "CreateFileW": extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, Handle) -> Handle)(
         p.ptr(),
         access,
@@ -283,7 +392,8 @@ pub extern "system" fn CreateFileA(
     flags: u32,
     template: Handle,
 ) -> Handle {
-    match narrow(path) {
+    let host = if reads_only(access, disposition) { narrow_read(path) } else { narrow(path) };
+    match host {
         Some(p) => {
             host!("kernel32.dll", "CreateFileW": extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, Handle) -> Handle)(
                 p.as_ptr(),
@@ -317,7 +427,7 @@ pub extern "system" fn CreateFile2(
     disposition: u32,
     params: *const c_void,
 ) -> Handle {
-    let p = wide(path);
+    let p = if reads_only(access, disposition) { wide_read(path) } else { wide(path) };
     host!("kernel32.dll", "CreateFile2": extern "system" fn(*const u16, u32, u32, u32, *const c_void) -> Handle)(
         p.ptr(),
         access,
@@ -492,12 +602,12 @@ pub extern "system" fn SetCurrentDirectoryA(path: *const c_char) -> i32 {
 // The C runtime (ucrtbase, which the title's CRT imports bind to).
 
 pub extern "C" fn _wfopen(path: *const u16, mode: *const u16) -> File {
-    let p = wide(path);
+    let p = if mode_reads_only(units(mode)) { wide_read(path) } else { wide(path) };
     host!("ucrtbase.dll", "_wfopen": extern "C" fn(*const u16, *const u16) -> File)(p.ptr(), mode)
 }
 
 pub extern "C" fn _wfopen_s(out: *mut File, path: *const u16, mode: *const u16) -> i32 {
-    let p = wide(path);
+    let p = if mode_reads_only(units(mode)) { wide_read(path) } else { wide(path) };
     host!("ucrtbase.dll", "_wfopen_s": extern "C" fn(*mut File, *const u16, *const u16) -> i32)(
         out,
         p.ptr(),
@@ -506,7 +616,7 @@ pub extern "C" fn _wfopen_s(out: *mut File, path: *const u16, mode: *const u16) 
 }
 
 pub extern "C" fn _wfsopen(path: *const u16, mode: *const u16, share: i32) -> File {
-    let p = wide(path);
+    let p = if mode_reads_only(units(mode)) { wide_read(path) } else { wide(path) };
     host!("ucrtbase.dll", "_wfsopen": extern "C" fn(*const u16, *const u16, i32) -> File)(
         p.ptr(),
         mode,
@@ -631,7 +741,13 @@ pub extern "C" fn fread(buffer: *mut u8, size: usize, count: usize, stream: File
 }
 
 pub extern "C" fn fopen(path: *const c_char, mode: *const c_char) -> File {
-    match narrow(path) {
+    let wide_mode = widen(mode);
+    let host = if mode_reads_only(wide_mode.iter().copied().take_while(|&c| c != 0)) {
+        narrow_read(path)
+    } else {
+        narrow(path)
+    };
+    match host {
         Some(p) => host!("ucrtbase.dll", "_wfopen": extern "C" fn(*const u16, *const u16) -> File)(
             p.as_ptr(),
             widen(mode).as_ptr(),
@@ -645,7 +761,13 @@ pub extern "C" fn fopen(path: *const c_char, mode: *const c_char) -> File {
 }
 
 pub extern "C" fn fopen_s(out: *mut File, path: *const c_char, mode: *const c_char) -> i32 {
-    match narrow(path) {
+    let wide_mode = widen(mode);
+    let host = if mode_reads_only(wide_mode.iter().copied().take_while(|&c| c != 0)) {
+        narrow_read(path)
+    } else {
+        narrow(path)
+    };
+    match host {
         Some(p) => {
             host!("ucrtbase.dll", "_wfopen_s": extern "C" fn(*mut File, *const u16, *const u16) -> i32)(
                 out,
@@ -664,7 +786,8 @@ pub extern "C" fn fopen_s(out: *mut File, path: *const c_char, mode: *const c_ch
 /// `_open(path, flags[, mode])` is variadic; on x64 the optional integer
 /// travels in the same register either way, so it is passed on as is.
 pub extern "C" fn _open(path: *const c_char, flags: i32, mode: i32) -> i32 {
-    match narrow(path) {
+    let host = if flags_read_only(flags) { narrow_read(path) } else { narrow(path) };
+    match host {
         Some(p) => host!("ucrtbase.dll", "_wopen": extern "C" fn(*const u16, i32, i32) -> i32)(
             p.as_ptr(),
             flags,
@@ -678,7 +801,7 @@ pub extern "C" fn _open(path: *const c_char, flags: i32, mode: i32) -> i32 {
 
 /// See [`_open`]; used by libHttpClient.
 pub extern "C" fn _wopen(path: *const u16, flags: i32, mode: i32) -> i32 {
-    let p = wide(path);
+    let p = if flags_read_only(flags) { wide_read(path) } else { wide(path) };
     host!("ucrtbase.dll", "_wopen": extern "C" fn(*const u16, i32, i32) -> i32)(
         p.ptr(),
         flags,
@@ -744,7 +867,9 @@ extern "C" fn fiopen_wide(path: *const u16, mode: i32, protection: i32) -> File 
 
 /// `_Fiopen(const char* path, ios_base::openmode, int protection)`.
 extern "C" fn fiopen(path: *const c_char, mode: i32, protection: i32) -> File {
-    match narrow(path) {
+    // `ios_base::openmode`: out 0x02, app 0x08, trunc 0x10 can write.
+    let host = if mode & (0x02 | 0x08 | 0x10) == 0 { narrow_read(path) } else { narrow(path) };
+    match host {
         Some(p) => {
             host!("msvcp140.dll", "?_Fiopen@std@@YAPEAU_iobuf@@PEB_WHH@Z": extern "C" fn(*const u16, i32, i32) -> File)(
                 p.as_ptr(),

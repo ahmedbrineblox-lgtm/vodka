@@ -43,14 +43,18 @@ function fixture(nvidia = true) {
 test('presets use one batch, preserve resolution and cap, and describe actual GPU choices', () => {
   for (const nvidia of [true, false]) {
     const s = fixture(nvidia)
-    for (const [id, mode, draw, density] of [
-      ['performance', 'performance', '80%', '65%'], ['balanced', 'quality', '100%', '100%'],
-      ['quality', 'native', '125%', '100%'],
+    for (const [id, mode, draw, density, texture] of [
+      ['very-low', 'ultra performance', '50%', '25%', '2 levels down'], ['low', 'performance', '70%', '50%', '1 level down'],
+      ['medium', 'balanced', '90%', '75%', '1 level down'], ['high', 'quality', '100%', '100%', 'full'],
+      ['ultra', nvidia ? 'native' : 'quality', '125%', '100%', 'full'],
     ]) {
       s.applyGraphicsPreset(id)
-      const [config, batch] = s.writes.splice(0)
-      assert.equal(config, 'config')
-      assert.equal(s.writes.length, 0)
+      // Only the NVIDIA tiers change launch options (MFG-Unlocker); none changes the console.
+      const writes = s.writes.splice(0)
+      const batch = writes.at(-1)
+      assert.deepEqual(writes.slice(0, -1), nvidia ? ['config'] : [])
+      assert.equal(batch.texture_detail, texture)
+      assert.equal('depth_of_field' in batch, false)
       assert.equal(batch.frame_generation, '2x')
       assert.equal(batch.frame_generator, nvidia ? 'dlss' : 'fsr')
       assert.equal(batch.upscaler, batch.frame_generator)
@@ -60,7 +64,7 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
       assert.equal(batch.traffic_density, density)
       assert.equal(batch.reflex, nvidia ? 'on' : undefined)
       assert.equal(s.config.launch.useMfgUnlocker, nvidia ? true : undefined)
-      assert.equal(s.config.launch.console, id === 'quality' ? 'series-x' : 'series-s')
+      assert.equal(s.config.launch.console, 'series-s')
       assert.equal(s.config.launch.resolution, '1920x1080')
       assert.equal(s.values.frame_rate, '40')
       const selected = s.graphicsPresets().find(s.matchesPreset)
@@ -76,10 +80,10 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
 test('individual changes clear the preset and the Settings shortcut remains limited to upscaling', () => {
   const s = fixture()
   s.hardwarePending = true
-  s.applyGraphicsPreset('quality')
+  s.applyGraphicsPreset('ultra')
   assert.deepEqual(s.writes, [])
   s.hardwarePending = false
-  s.applyGraphicsPreset('balanced')
+  s.applyGraphicsPreset('high')
   for (const [target, key, value] of [[s.config.launch, 'resolution', 'default'], [s.config.launch, 'console', 'series-x'],
     [s.values, 'frame_rate', '60'], [s.values, 'upscaler', 'fsr'], [s.values, 'motion_blur', 'off'], [s.values, 'taa', '0']]) {
     const previous = target[key]
@@ -87,7 +91,7 @@ test('individual changes clear the preset and the Settings shortcut remains limi
     assert.equal(s.graphicsPresets().find(s.matchesPreset), undefined, key)
     if (previous == null) delete target[key]
     else target[key] = previous
-    assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
+    assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'high')
   }
   s.applyBestPreset()
   assert.deepEqual(s.writes.at(-1), {
@@ -260,9 +264,9 @@ test('N05 presets describe, write and match the effective values with pinned fra
     const flush = s.flushSettingWrites
     s.flushSettingWrites = label => { feedback.push(label); flush() }
     s.applyBestPreset()
-    s.applyGraphicsPreset('balanced')
+    s.applyGraphicsPreset('high')
     const selected = s.graphicsPresets().find(s.matchesPreset)
-    assert.equal(selected.id, 'balanced')
+    assert.equal(selected.id, 'high')
     for (const text of [selected.description, ...feedback]) {
       assert.doesNotMatch(text, /2[×x]/)
       assert.match(text, /Unchanged by preset · Frame generation: Off/)

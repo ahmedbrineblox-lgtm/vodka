@@ -22,6 +22,7 @@ import { type Page, views } from '../views'
 import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 
+import { mountStorage, renderStorage } from './storage'
 import './system.css'
 
 function renderRuntimeBadgeHtml(status: string): string {
@@ -472,6 +473,7 @@ function renderSetup(): string {
           ${passed.map(renderSetupRow).join('')}
         </details>` : ''}
       </section>
+      ${renderStorage()}
       ${renderRuntimes()}
       <div><button type="button" class="btn sm ghost" data-tab="Saves">${icons.folder}<span>${tx('Saves')}</span></button></div>
     </div>`
@@ -487,6 +489,7 @@ const systemPage: Page = {
     }
     wireComponentMenus()
     drawRuntimeProgress()
+    mountStorage()
   },
 }
 

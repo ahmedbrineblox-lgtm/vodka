@@ -1,6 +1,8 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Very Low": "Très bas",
+  "Motion blur {0}": "Flou de mouvement : {0}",
   "Approx. VRAM fit": "Utilisation estimée de la VRAM",
   "{0} / {1} GB usable": "{0} / {1} Go utilisables",
   "Heavy VRAM": "VRAM élevée",

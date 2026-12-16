@@ -1,4 +1,6 @@
 export default {
+  "Very Low": "Sehr niedrig",
+  "Motion blur {0}": "Bewegungsunschärfe: {0}",
   "Approx. VRAM fit": "Geschätzte VRAM-Auslastung",
   "{0} / {1} GB usable": "{0} / {1} GB nutzbar",
   "Heavy VRAM": "Hoher VRAM-Bedarf",

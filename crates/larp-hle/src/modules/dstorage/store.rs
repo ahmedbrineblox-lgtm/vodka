@@ -639,12 +639,16 @@ impl FileId {
 
     pub(crate) fn of(path: &str, file: &std::fs::File) -> Option<FileId> {
         let meta = file.metadata().ok()?;
+        // A fast copy (`fast_dirs`) is keyed as its original, so entries
+        // stored from either stay valid for both.
+        let (size, time) = crate::modules::files::fast_original(path)
+            .unwrap_or((meta.file_size(), meta.last_write_time()));
         let path: Box<str> = path.to_lowercase().into();
         Some(FileId {
             path_hash: fnv(path.as_bytes()),
             path,
-            size: meta.file_size(),
-            time: meta.last_write_time(),
+            size,
+            time,
         })
     }
 }

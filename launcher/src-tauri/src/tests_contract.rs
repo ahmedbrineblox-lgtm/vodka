@@ -75,7 +75,8 @@ fn empty_config_has_the_windows_wire_defaults() {
         "theme": {"preset": "ember", "colors": {}},
         "paths": {
             "gameDir": "", "larpExe": "", "dataDir": "", "cacheDir": "",
-            "bindings": "", "shaderReplace": "", "modsDir": ""
+            "bindings": "", "shaderReplace": "", "modsDir": "",
+            "fastStorageDirs": [], "dstorageCacheDir": ""
         },
         "launch": {
             "console": "series-s", "resolution": "default", "skipIntro": true,

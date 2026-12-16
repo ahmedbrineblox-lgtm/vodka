@@ -12,9 +12,15 @@ type GraphicsPreset = {
 }
 
 const profiles = [
-  { id: 'performance', label: 'Performance', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
-  { id: 'balanced', label: 'Balanced', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
-  { id: 'quality', label: 'Quality', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
+  // Graphics Presets mod (أحمد معلش (AhmedM3lsh)): five tiers built only from settings the
+  // core really applies (larp-game settings.rs). They leave the console profile, resolution
+  // and the screen effects that change shader translation (depth of field, vignette, heat
+  // haze, dark edges) alone, so choosing a tier never rebuilds shaders.
+  { id: 'very-low', label: 'Very Low', mode: 'ultra performance', native: false, texture: '2 levels down', draw: '50%', density: '25%', blur: 'off' },
+  { id: 'low', label: 'Low', mode: 'performance', native: false, texture: '1 level down', draw: '70%', density: '50%', blur: 'off' },
+  { id: 'medium', label: 'Medium', mode: 'balanced', native: false, texture: '1 level down', draw: '90%', density: '75%', blur: 'default' },
+  { id: 'high', label: 'High', mode: 'quality', native: false, texture: 'full', draw: '100%', density: '100%', blur: 'default' },
+  { id: 'ultra', label: 'Ultra', mode: 'quality', native: true, texture: 'full', draw: '125%', density: '100%', blur: 'default' },
 ]
 
 function presetOverrides(): [string, string][] {
@@ -38,21 +44,21 @@ function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
 function graphicsPresets() {
   const nvidia = isNvidiaGpu()
   return profiles.map(profile => {
-    const { launch, settings } = upscalingPreset(nvidia, profile.mode)
-    launch.console = profile.console
+    // Native resolution is offered on Series S only through DLSS (dlss.rs), so Ultra uses it on NVIDIA.
+    const upscalerMode = profile.native && nvidia ? 'native' : profile.mode
+    const { launch, settings } = upscalingPreset(nvidia, upscalerMode)
     Object.assign(settings, {
       texture_detail: profile.texture, draw_scale: profile.draw, crowd_density: profile.density,
-      traffic_density: profile.density, motion_blur: profile.blur, depth_of_field: profile.blur,
+      traffic_density: profile.density, motion_blur: profile.blur,
     })
-    const mode = profile.mode === 'native' && !nvidia ? t('Native') : formatChoiceLabel(profile.mode)
+    const mode = formatChoiceLabel(upscalerMode)
     const description = [
-      profile.console === 'series-s' ? 'Series S' : 'Series X',
       ...(presetOverrides().length
-        ? [upscalingPresetLabel(nvidia, profile.mode)]
+        ? [upscalingPresetLabel(nvidia, upscalerMode)]
         : [t('{0} {1} + {0} FG 2×', nvidia ? 'DLSS' : 'FSR', mode), ...(nvidia ? [t('Reflex and MFG-Unlocker on')] : [])]),
       t('Textures {0}', formatChoiceLabel(profile.texture)),
       t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),
-      t('Motion blur and depth of field {0}', formatChoiceLabel(profile.blur)),
+      t('Motion blur {0}', formatChoiceLabel(profile.blur)),
     ].join(' · ')
     return { id: profile.id, label: profile.label, description, launch, settings }
   })

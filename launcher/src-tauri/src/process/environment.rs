@@ -99,6 +99,8 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_MIP_BIAS",
     "LARP_KEPT_MIPS_MB",
     "LARP_DSTORAGE_CACHE_GB",
+    "LARP_DSTORAGE_CACHE_DIR",
+    "LARP_FAST_DIRS",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -462,7 +464,24 @@ pub(super) fn build(
     if let Some(mb) = launch.kept_mips_mb {
         child.env("LARP_KEPT_MIPS_MB", mb.to_string());
     }
-    if let Some(cap) = launch.dstorage_cache_gb {
+    // Storage manager: verified fast copies and the decoded-result store's
+    // folder. Once the player uses it and sets no cap of their own, the
+    // store's cap follows the free space of its drive (headroom kept), so
+    // the store never fills the system drive.
+    let fast = crate::storage::fast_dirs_env(&paths.fast_storage_dirs);
+    let managed = !fast.is_empty() || !paths.dstorage_cache_dir.as_os_str().is_empty();
+    if !fast.is_empty() {
+        child.env("LARP_FAST_DIRS", fast);
+    }
+    if !paths.dstorage_cache_dir.as_os_str().is_empty() {
+        child.env("LARP_DSTORAGE_CACHE_DIR", &paths.dstorage_cache_dir);
+    }
+    let cap = launch.dstorage_cache_gb.or_else(|| {
+        managed
+            .then(|| crate::storage::auto_cache_cap_gb(&crate::storage::store_dir(paths)))
+            .flatten()
+    });
+    if let Some(cap) = cap {
         child.env("LARP_DSTORAGE_CACHE_GB", cap.to_string());
     }
 

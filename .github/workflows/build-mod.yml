@@ -1,0 +1,48 @@
+# Builds and tests this modified VODKA (Storage Optimization & Graphics mod by
+# أحمد معلش (AhmedM3lsh), on VODKA by skuza) on a free GitHub Windows runner,
+# so no compiler has to be installed on the player's PC.
+# The portable build is uploaded as the "vodka-storage-mod-win64" artifact.
+name: Build modified VODKA
+
+on:
+  push:
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-mod-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pnpm
+        run: npm install --global pnpm@11.21.0
+      - name: Install the pinned Rust toolchain (rust-toolchain.toml)
+        run: rustup show
+      - name: Tests (core library, CLI, launcher UI and Tauri workspace)
+        run: .\scripts\check.ps1
+      - name: Release build (portable, no installer)
+        run: .\scripts\build-release.ps1 -SkipInstaller
+      - name: Upload the portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: vodka-storage-mod-win64
+          path: dist/**
+          if-no-files-found: error
+          retention-days: 30

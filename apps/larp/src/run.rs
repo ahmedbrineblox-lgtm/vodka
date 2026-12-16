@@ -48,8 +48,23 @@ pub fn run(
     larp_hle::modules::d3d12x::use_shader_cache(cfg.cache_subdir("shaders")?);
     // Our replacement shaders, before the title starts.
     larp_hle::modules::d3d12x::shader_replace::open().map_err(anyhow::Error::msg)?;
-    // DirectStorage's decoded results, beside the translations.
-    larp_hle::modules::dstorage::use_cache(cfg.cache_subdir("dstorage")?);
+    // DirectStorage's decoded results, beside the translations, or in a
+    // folder of their own (`LARP_DSTORAGE_CACHE_DIR`, e.g. on a faster drive
+    // than the cache when the cache sits on a hard disk).
+    let dstorage_dir = match std::env::var_os("LARP_DSTORAGE_CACHE_DIR").filter(|v| !v.is_empty()) {
+        Some(dir) => {
+            let dir = std::path::PathBuf::from(dir);
+            match std::fs::create_dir_all(&dir) {
+                Ok(()) => dir,
+                Err(error) => {
+                    tracing::warn!(dir = %dir.display(), %error, "dstorage store: folder unusable, using the cache folder");
+                    cfg.cache_subdir("dstorage")?
+                }
+            }
+        }
+        None => cfg.cache_subdir("dstorage")?,
+    };
+    larp_hle::modules::dstorage::use_cache(dstorage_dir);
     let image = larp_loader::load(&prepared, &images)?;
     // The title's watchdog is fed while a draw or dispatch waits for its
     // pipeline (`larp_gpu::pipeline`, "wait for every pipeline").

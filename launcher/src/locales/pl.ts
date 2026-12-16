@@ -1,4 +1,6 @@
 export default {
+  "Very Low": "Bardzo niska",
+  "Motion blur {0}": "Rozmycie ruchu: {0}",
   "Approx. VRAM fit": "Szacowane użycie VRAM",
   "{0} / {1} GB usable": "{0} / {1} GB do dyspozycji",
   "Heavy VRAM": "Duże użycie VRAM",

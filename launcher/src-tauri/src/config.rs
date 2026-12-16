@@ -37,6 +37,13 @@ pub struct Paths {
     pub shader_replace: PathBuf,
     /// Extra mods folder (`LARP_MODS_DIR`), searched before `mods` beside vodka.exe.
     pub mods_dir: PathBuf,
+    /// Folders on faster drives holding verified copies of the game's most
+    /// read files (`LARP_FAST_DIRS`), fastest first. The storage manager
+    /// fills them; the originals stay in the game folder.
+    pub fast_storage_dirs: Vec<PathBuf>,
+    /// DirectStorage's decoded results (`LARP_DSTORAGE_CACHE_DIR`); empty
+    /// keeps them in `<cache>\dstorage`.
+    pub dstorage_cache_dir: PathBuf,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
@@ -487,6 +494,12 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
             ensure!(
                 path.as_os_str().is_empty() || absolute(path)?.is_dir(),
                 "Select a shader replacement folder"
+            );
+        }
+        "dstorageCacheDir" => {
+            ensure!(
+                path.as_os_str().is_empty() || writable_dir(path).is_ok(),
+                "Select a writable folder for the DirectStorage cache"
             );
         }
         "bindings" | "mfgUnlocker" => {
